@@ -564,8 +564,6 @@ def main():
 
     cap = cv.VideoCapture(s)
 
-    fps = 15
-
     frame_width = int(cap.get(3))
     frame_height = int(cap.get(4))
 
@@ -583,14 +581,16 @@ def main():
     confidence = predictionWhenUnsure
 
     fpsfinalTime = 0
-    fpsinitTime = 0
+    fpsinitTime = time.time()
 
     reps = 0
     secPerRep = 0
     repsArray = [0,0]
 
-    target_fps = 100
-    wait_key_delay = int(1000 / target_fps)
+    desired_fps = 15 #fps you want it to be
+    target_fps = desired_fps + 2 #needs to be at least one frame higher than the normal interval. camera's normal fps must divide evenly to hit a consistent target.
+    frame_duration = 1.0 / target_fps
+    cap.set(cv.CAP_PROP_FPS, target_fps)
 
     armAngleLeftArray = [0]
     armAngleRightArray = [0]
@@ -603,8 +603,8 @@ def main():
     XOrigin = int(percentageOfFrameWidthToPlacePlotLine*frame_width)
 
     while True:
-
-        frames+=1
+        loop_start = time.perf_counter()
+        frames += 1
 
         success, img = cap.read()
         if not success:
@@ -640,9 +640,10 @@ def main():
             pixelstoShift = int((timeArray[-1] - timeArray[-2]) * timeToXRatio)
         except:
             pixelstoShift = 0
-
-        plot[:, :-pixelstoShift] = plot[:, pixelstoShift:]
-        plot[:, -pixelstoShift:] = 0
+            
+        if pixelstoShift > 0:
+            plot[:, :-pixelstoShift] = plot[:, pixelstoShift:]
+            plot[:, -pixelstoShift:] = 0
 
         canvas[:frame_height, :] = img
         canvas[frame_height:, :] = plot[:, (-frame_width):]
@@ -693,8 +694,11 @@ def main():
 
         cv.imshow("Image", canvas)
 
-        key = cv.waitKey(wait_key_delay)
-        if not key == -1 or cv.getWindowProperty("Image", cv.WND_PROP_VISIBLE) < 1:
+        elapsed = time.perf_counter() - loop_start
+        remaining_ms = int((frame_duration - elapsed) * 1000)
+
+        key = cv.waitKey(max(1, remaining_ms))
+        if key != -1 or cv.getWindowProperty("Image", cv.WND_PROP_VISIBLE) < 1:
             break
 
     cap.release()
@@ -718,6 +722,4 @@ def main():
     print("=========================================")
 
 if __name__ == '__main__':
-    main()
-
-    
+    main()    
